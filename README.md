@@ -11,7 +11,8 @@ A Railroader mod for the 0.6 "Maintenance of Way" built-in mod loader. It works 
   - its condition and wheel oil, in amber under 70% and red under 40%;
   - its handbrake, hotbox and derailed warnings.
 
-  Hovering an engine or its tender shows the pair together: the engine's info, the coal and water (or fuel), and the condition and oil of both cars.
+  Hovering an engine or its tender shows the pair together: the engine's info, the coal and water (or fuel), and the condition and oil of both cars. It also sums up the whole train: cars, tons and length, loaded and empty cars, where the cars are going, and the steepest grade the train's engines can pull it up at 10 mph. That grade uses the same rating as the game's own tonnage chart (3 lb/ton rolling resistance, 20 lb/ton per 1% of grade, and a 15° curve).
+- **Hover an engine in the Engine Roster** to see its whole train as a row of car icons, styled like Map Enhancer's map: the game's locomotive icon for engines, and an outlined box for each car, colored by where it's going. The same train summary is listed underneath. The roster's own small tooltips on that row are turned off so the two don't stack.
 - **Right-click a pip** to open the game's own car menu: Inspect, Select/Deselect, Bleed, and Apply/Release Handbrake. The menu adds one more item, **Disconnect from Train**, which uncouples the car from its neighbor on the engine side and sets the car's handbrake. It closes both angle cocks first, the same as holding the game's smart-air modifier while you click a coupler, so the train doesn't go into emergency. An engine, or a steam engine's own tender, gets **Disconnect Cars from Engine** in its place. It uncouples the cars from the engine and tender the same way, and sets the handbrake on the first car. It leaves other engines coupled so an MU lash-up stays together. If the engine has cars on both sides, the item isn't shown.
 
 ## Install
@@ -35,6 +36,7 @@ Debug builds go to `Documents\Railroader\ModDev\PipTip`, which the game loads as
 
 ## How it works
 
+- The engine roster rows are `UI.EngineRoster.EngineRosterRow`. A postfix on `Refresh` adds a `RosterHover` component to each one.
 - The strip is drawn by `UI.TrainBrakeDisplay`. A Harmony postfix on its `GetCarImage` adds a `PipHover` component to each pip, which handles the pointer events. The air-joint markers overlap the pips, so they're made click-through.
 - The callout is a copy of the Tab tag's callout prefab, drawn on the game's tooltip canvas. If that prefab ever goes missing, the mod falls back to the game's plain tooltip callout.
 - Everything else uses the game's own calls: `CarInspector.Show`, `SetBleed`, `SetHandbrake`, and the coupler's cut lever and angle cocks. That keeps it working in multiplayer the same way the game's own buttons do.

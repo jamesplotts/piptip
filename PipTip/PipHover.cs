@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 namespace PipTip
 {
     // Added to each car pip: hover shows the info callout, right-click shows the car menu.
-    internal sealed class PipHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
+    internal sealed class PipHover : MonoBehaviour, ITipSource, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         private TrainBrakeDisplay _display;
         private int _index;
@@ -30,6 +30,10 @@ namespace PipTip
                 return cars != null && _index >= 0 && _index < cars.Count ? cars[_index] : null;
             }
         }
+
+        public bool IsLive => isActiveAndEnabled;
+
+        public bool ShowsConsist => false;
 
         public void OnPointerEnter(PointerEventData eventData) => PipTooltip.Show(this);
 

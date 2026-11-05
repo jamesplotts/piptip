@@ -65,6 +65,26 @@ namespace PipTip
                 lines.Add("<sprite name=\"Flame\"> Hotbox");
             if (car.IsDerailed)
                 lines.Add("Derailed");
+
+            // An engine (or its tender) also gets the whole train.
+            if (engine.IsLocomotive)
+            {
+                lines.Add(Rule);
+                lines.AddRange(ConsistInfo.Summary(ConsistInfo.Train(car)));
+            }
+            return string.Join("\n", lines);
+        }
+
+        // The engine roster tip: the engine's model, then the whole train under the car icons.
+        public static string RosterText(Car car, List<Car> train)
+        {
+            List<string> lines = new List<string>();
+            string model = car.DefinitionInfo.Metadata?.Name;
+            if (!string.IsNullOrEmpty(model))
+                lines.Add(model.NoParse());
+            if (car.TryGetTrainName(out string trainName))
+                lines.Add(trainName);
+            lines.AddRange(ConsistInfo.Summary(train));
             return string.Join("\n", lines);
         }
 

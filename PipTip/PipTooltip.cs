@@ -7,6 +7,7 @@ using UI;
 using UI.Tags;
 using UI.Tooltips;
 using UnityEngine;
+using TMPro;
 using UnityEngine.UI;
 
 namespace PipTip
@@ -31,10 +32,11 @@ namespace PipTip
         private Callout _callout;
         private CanvasGroup _group;
         private readonly List<Image> _colorImages = new List<Image>();
-        private PipHover _hover;
+        private ConsistStrip _strip;
+        private ITipSource _hover;
         private float _nextRefresh;
 
-        public static void Show(PipHover hover)
+        public static void Show(ITipSource hover)
         {
             PipTooltip tooltip = GetOrCreate();
             if (tooltip == null)
@@ -44,7 +46,7 @@ namespace PipTip
             tooltip.Refresh();
         }
 
-        public static void Hide(PipHover hover)
+        public static void Hide(ITipSource hover)
         {
             if (_shared != null && _shared._hover == hover)
                 _shared.HideNow();
@@ -88,6 +90,7 @@ namespace PipTip
                 graphic.raycastTarget = false;
             if (tagPrefab != null)
                 tooltip.FindColorImages(tagPrefab);
+            tooltip.CreateStrip();
             ModEntry.Log?.Info($"PipTip: callout from {(tagPrefab != null ? "tag" : "tooltip")} prefab, {tooltip._colorImages.Count} color images.");
             tooltip.HideNow();
             _shared = tooltip;
@@ -109,6 +112,24 @@ namespace PipTip
             }
         }
 
+        // The car icon row goes in the callout's text column, just under the title. The tag
+        // callout lays out its title and text with a layout group, so the row sizes itself.
+        private void CreateStrip()
+        {
+            TMP_Text title = null;
+            foreach (TMP_Text text in _callout.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (text.name == "Title")
+                    title = text;
+            }
+            if (title == null || title.transform.parent == null || title.transform.parent.GetComponent<LayoutGroup>() == null)
+            {
+                ModEntry.Log?.Warning("PipTip: no layout group under the callout title; the engine roster tip won't show car icons.");
+                return;
+            }
+            _strip = ConsistStrip.Create(title.transform.parent, title.transform.GetSiblingIndex() + 1);
+        }
+
         private static string PathFrom(Transform root, Transform target)
         {
             string path = target.name;
@@ -128,7 +149,7 @@ namespace PipTip
         {
             if (_hover == null)
                 return;
-            if (!_hover.isActiveAndEnabled || UI.ContextMenu.ContextMenu.IsShown)
+            if ((_hover as Object) == null || !_hover.IsLive || UI.ContextMenu.ContextMenu.IsShown)
             {
                 HideNow();
                 return;
@@ -140,7 +161,7 @@ namespace PipTip
 
         private void Refresh()
         {
-            Car car = _hover != null ? _hover.Car : null;
+            Car car = (_hover as Object) != null ? _hover.Car : null;
             if (car == null)
             {
                 HideNow();
@@ -148,7 +169,17 @@ namespace PipTip
             }
             _nextRefresh = Time.unscaledTime + RefreshSeconds;
             _callout.Title = PipInfo.Title(car);
-            _callout.Text = PipInfo.Text(car);
+            if (_hover.ShowsConsist)
+            {
+                List<Car> train = ConsistInfo.Train(car);
+                _callout.Text = PipInfo.RosterText(car, train);
+                _strip?.Show(train);
+            }
+            else
+            {
+                _callout.Text = PipInfo.Text(car);
+                _strip?.Hide();
+            }
             _callout.Layout();
             Color color = PipInfo.TagColor(car);
             foreach (Image image in _colorImages)
@@ -158,7 +189,7 @@ namespace PipTip
             Place();
         }
 
-        // Left edge just above the mouse (the strip is at the bottom of the screen), kept on screen.
+        // Left edge just above the mouse (below it near the top of the screen), kept on screen.
         // The tag callout's visible box isn't laid out from its root's pivot (tags center over
         // their car), so this measures what's drawn and moves the root by the difference.
         private void Place()
@@ -172,6 +203,8 @@ namespace PipTip
             Vector2 size = max - min;
             Rect canvasRect = _canvasRect.rect;
             Vector2 target = mouse + new Vector2(0f, 16f);
+            if (target.y + size.y > canvasRect.yMax)
+                target.y = mouse.y - 16f - size.y;   // no room above: hang it below the mouse
             target.x = Mathf.Clamp(target.x, canvasRect.xMin, Mathf.Max(canvasRect.xMin, canvasRect.xMax - size.x));
             target.y = Mathf.Clamp(target.y, canvasRect.yMin, Mathf.Max(canvasRect.yMin, canvasRect.yMax - size.y));
             Vector2 position = rect.anchoredPosition + (target - min);

@@ -19,6 +19,8 @@ namespace PipTip
         {
             PipTooltip.Shutdown();
             PipHover.RemoveAll();
+            RosterHover.RemoveAll();
+            ConsistStrip.ReleaseSprite();
             Patcher.Unpatch();
             Log = null;
         }

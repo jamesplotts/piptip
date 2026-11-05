@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using HarmonyLib;
 using Model;
 using UI;
+using UI.EngineRoster;
+using UI.Tooltips;
 using UnityEngine.UI;
 
 namespace PipTip
@@ -17,7 +19,7 @@ namespace PipTip
             try
             {
                 _harmony.PatchAll(typeof(Patcher).Assembly);
-                ModEntry.Log?.Info("PipTip: patched TrainBrakeDisplay.");
+                ModEntry.Log?.Info("PipTip: patched TrainBrakeDisplay and EngineRosterRow.");
             }
             catch (Exception ex)
             {
@@ -56,6 +58,32 @@ namespace PipTip
         private static void Postfix(Image __result)
         {
             __result.raycastTarget = false;
+        }
+    }
+
+    // Engine roster rows: add the consist hover, and drop the row's own small tooltips
+    // (model name, crew, status) since the consist tip carries that and they'd stack.
+    [HarmonyPatch(typeof(EngineRosterRow), nameof(EngineRosterRow.Refresh))]
+    internal static class RosterRowRefreshPatch
+    {
+        private static readonly AccessTools.FieldRef<EngineRosterRow, UITooltipProvider> NameTooltip =
+            AccessTools.FieldRefAccess<EngineRosterRow, UITooltipProvider>("nameTooltip");
+        private static readonly AccessTools.FieldRef<EngineRosterRow, UITooltipProvider> CrewTooltip =
+            AccessTools.FieldRefAccess<EngineRosterRow, UITooltipProvider>("crewTooltip");
+        private static readonly AccessTools.FieldRef<EngineRosterRow, UITooltipProvider> InfoTooltip =
+            AccessTools.FieldRefAccess<EngineRosterRow, UITooltipProvider>("infoTooltip");
+
+        private static void Postfix(EngineRosterRow __instance)
+        {
+            RosterHover hover = __instance.GetComponent<RosterHover>();
+            if (hover == null)
+                hover = __instance.gameObject.AddComponent<RosterHover>();
+            hover.Bind(__instance);
+            foreach (UITooltipProvider provider in new[] { NameTooltip(__instance), CrewTooltip(__instance), InfoTooltip(__instance) })
+            {
+                if (provider != null)
+                    provider.TooltipInfo = TooltipInfo.Empty;
+            }
         }
     }
 
