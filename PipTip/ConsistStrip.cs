@@ -5,8 +5,9 @@ using UnityEngine.UI;
 
 namespace PipTip
 {
-    // A row of car icons in the callout, drawn like Map Enhancer's map: the game's locomotive
-    // map icon for engines, an outlined box for each car tinted by where it's going.
+    // A row of car icons in the callout, drawn like Map Enhancer's map: an outlined box for
+    // each car tinted by where it's going, engines pointed at their front, and a steam engine's
+    // tender butted against it so the pair share one dividing line.
     internal sealed class ConsistStrip : MonoBehaviour
     {
         private const int PerRow = 12;
@@ -15,7 +16,15 @@ namespace PipTip
         private const float Gap = 3f;
         private const float RowGap = 4f;
 
-        private static Sprite _carSprite;
+        // Sprites are drawn at twice the icon size.
+        private const int TexWidth = 48, TexHeight = 20, Border = 3, PointLength = 9;
+        private const float Radius = 5f;
+        // Engine and tender overlap by one border so their two outlines draw as one line.
+        private const float JoinOverlap = Border * CarWidth / TexWidth;
+
+        private enum End { Round, Square, Point }
+
+        private static readonly Dictionary<(End, End), Sprite> Sprites = new Dictionary<(End, End), Sprite>();
 
         private RectTransform _rect;
         private LayoutElement _layout;
@@ -36,45 +45,73 @@ namespace PipTip
         public void Show(List<Car> cars)
         {
             gameObject.SetActive(true);
-            Sprite locoSprite = LocoSprite();
-            int firstEngine = cars.FindIndex(c => c.IsLocomotive);
+            End[] left = new End[cars.Count];
+            End[] right = new End[cars.Count];
+            for (int i = 0; i < cars.Count; i++)
+                left[i] = right[i] = End.Round;
             for (int i = 0; i < cars.Count; i++)
             {
+                Car car = cars[i];
+                if (!car.IsLocomotive)
+                    continue;
+                bool frontRight = FrontIsRight(cars, i);
+                if (frontRight)
+                    right[i] = End.Point;
+                else
+                    left[i] = End.Point;
+                // The tender sits behind the engine; square off the ends where they meet.
+                if (frontRight && i > 0 && Consist.IsTenderOf(cars[i - 1], car))
+                    left[i] = right[i - 1] = End.Square;
+                else if (!frontRight && i + 1 < cars.Count && Consist.IsTenderOf(cars[i + 1], car))
+                    right[i] = left[i + 1] = End.Square;
+            }
+
+            float x = 0f, width = 0f;
+            int row = 0, inRow = 0;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                bool joined = i > 0 && right[i - 1] == End.Square && left[i] == End.Square;
+                if (inRow >= PerRow && !joined)
+                {
+                    row++;
+                    inRow = 0;
+                    x = 0f;
+                }
+                else if (inRow > 0)
+                {
+                    x += joined ? -JoinOverlap : Gap;
+                }
                 Image icon = Icon(i);
                 Car car = cars[i];
                 RectTransform rt = icon.rectTransform;
-                float x = (i % PerRow) * (CarWidth + Gap) + CarWidth / 2f;
-                float y = -((i / PerRow) * (CarHeight + RowGap) + CarHeight / 2f);
-                rt.anchoredPosition = new Vector2(x, y);
-                if (car.IsLocomotive && locoSprite != null)
-                {
-                    // The map icon points down; turn it to point along the row, toward the
-                    // nearer end of the train.
-                    icon.sprite = locoSprite;
-                    rt.sizeDelta = new Vector2(CarHeight + 2f, CarWidth);
-                    bool pointLeft = firstEngine >= 0 && firstEngine <= cars.Count - 1 - firstEngine;
-                    rt.localRotation = Quaternion.Euler(0f, 0f, pointLeft ? -90f : 90f);
-                    icon.color = Color.white;
-                }
-                else
-                {
-                    icon.sprite = CarSprite();
-                    rt.sizeDelta = new Vector2(CarWidth, CarHeight);
-                    rt.localRotation = Quaternion.identity;
-                    icon.color = ConsistInfo.TryGetDestination(car, out _, out Color color, out _) ? color : Color.white;
-                }
+                rt.anchoredPosition = new Vector2(x + CarWidth / 2f, -(row * (CarHeight + RowGap) + CarHeight / 2f));
+                rt.sizeDelta = new Vector2(CarWidth, CarHeight);
+                icon.sprite = CarSprite(left[i], right[i]);
+                icon.color = !car.IsLocomotive && ConsistInfo.TryGetDestination(car, out _, out Color color, out _) ? color : Color.white;
                 icon.gameObject.SetActive(true);
+                x += CarWidth;
+                width = Mathf.Max(width, x);
+                inRow++;
             }
             for (int i = cars.Count; i < _icons.Count; i++)
                 _icons[i].gameObject.SetActive(false);
 
-            int columns = Mathf.Min(cars.Count, PerRow);
-            int rows = (cars.Count + PerRow - 1) / PerRow;
-            float width = Mathf.Max(0f, columns * (CarWidth + Gap) - Gap);
-            float height = Mathf.Max(0f, rows * (CarHeight + RowGap) - RowGap);
+            float height = cars.Count > 0 ? (row + 1) * (CarHeight + RowGap) - RowGap : 0f;
             _layout.minWidth = _layout.preferredWidth = width;
             _layout.minHeight = _layout.preferredHeight = height;
             _rect.sizeDelta = new Vector2(width, height);
+        }
+
+        // Whether the engine at index i faces toward the end of the list. Its front is whichever
+        // logical end FrontIsA names; see which neighbor, if any, is coupled there.
+        private static bool FrontIsRight(List<Car> cars, int i)
+        {
+            Car engine = cars[i];
+            Car atFront = engine.CoupledTo(engine.FrontIsA ? Car.LogicalEnd.A : Car.LogicalEnd.B);
+            if (atFront != null)
+                return i + 1 < cars.Count && atFront == cars[i + 1];
+            // Nothing on the front: it faces the open end of the train.
+            return i == cars.Count - 1 && i > 0;
         }
 
         public void Hide() => gameObject.SetActive(false);
@@ -96,58 +133,85 @@ namespace PipTip
             return _icons[index];
         }
 
-        private static Sprite LocoSprite()
+        // A white outline, tinted per car, with each end rounded, square or pointed.
+        private static Sprite CarSprite(End left, End right)
         {
-            TrainController trains = TrainController.Shared;
-            Image image = trains != null && trains.locomotiveMapIconPrefab != null
-                ? trains.locomotiveMapIconPrefab.GetComponentInChildren<Image>(true)
-                : null;
-            return image != null ? image.sprite : null;
-        }
-
-        // A white rounded-corner outline, tinted per car.
-        private static Sprite CarSprite()
-        {
-            if (_carSprite != null)
-                return _carSprite;
-            const int w = 48, h = 20, border = 3;
-            const float radius = 5f;
-            Texture2D texture = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            Color[] pixels = new Color[w * h];
-            for (int y = 0; y < h; y++)
+            if (Sprites.TryGetValue((left, right), out Sprite cached) && cached != null)
+                return cached;
+            const int samples = 4;
+            Texture2D texture = new Texture2D(TexWidth, TexHeight, TextureFormat.RGBA32, false);
+            Color[] pixels = new Color[TexWidth * TexHeight];
+            for (int y = 0; y < TexHeight; y++)
             {
-                for (int x = 0; x < w; x++)
+                for (int x = 0; x < TexWidth; x++)
                 {
-                    float inside = Coverage(x + 0.5f, y + 0.5f, 0f, 0f, w, h, radius);
-                    float hole = Coverage(x + 0.5f, y + 0.5f, border, border, w - border, h - border, radius - border);
-                    pixels[y * w + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(inside - hole));
+                    int hits = 0;
+                    for (int sy = 0; sy < samples; sy++)
+                    {
+                        for (int sx = 0; sx < samples; sx++)
+                        {
+                            float px = x + (sx + 0.5f) / samples;
+                            float py = y + (sy + 0.5f) / samples;
+                            if (Inside(px, py, left, right, 0f) && !Inside(px, py, left, right, Border))
+                                hits++;
+                        }
+                    }
+                    pixels[y * TexWidth + x] = new Color(1f, 1f, 1f, hits / (float)(samples * samples));
                 }
             }
             texture.SetPixels(pixels);
             texture.Apply();
             texture.hideFlags = HideFlags.HideAndDontSave;
-            _carSprite = Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
-            _carSprite.hideFlags = HideFlags.HideAndDontSave;
-            return _carSprite;
+            Sprite sprite = Sprite.Create(texture, new Rect(0, 0, TexWidth, TexHeight), new Vector2(0.5f, 0.5f), 100f);
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            Sprites[(left, right)] = sprite;
+            return sprite;
         }
 
-        // How much of the pixel at (px, py) is inside the rounded rectangle, 0..1.
-        private static float Coverage(float px, float py, float x0, float y0, float x1, float y1, float r)
+        // Whether (px, py) is inside the shape shrunk by inset on every side.
+        private static bool Inside(float px, float py, End left, End right, float inset)
         {
-            r = Mathf.Max(r, 0.5f);
-            float cx = Mathf.Clamp(px, x0 + r, x1 - r);
-            float cy = Mathf.Clamp(py, y0 + r, y1 - r);
-            float distance = Mathf.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
-            return Mathf.Clamp01(r - distance + 0.5f);
+            float x0 = inset, x1 = TexWidth - inset, y0 = inset, y1 = TexHeight - inset;
+            if (px < x0 || px > x1 || py < y0 || py > y1)
+                return false;
+            return InsideEnd(px - x0, py, left, inset) && InsideEnd(x1 - px, py, right, inset);
+        }
+
+        // d is the distance in from this end's (inset) edge.
+        private static bool InsideEnd(float d, float py, End end, float inset)
+        {
+            float half = TexHeight / 2f;
+            float fromMid = Mathf.Abs(py - half);
+            switch (end)
+            {
+                case End.Point:
+                    // Sides of the point meet at the tip; shrinking moves them in by inset, which
+                    // along x is inset / sin of the half-angle.
+                    float slope = PointLength / half;
+                    float shift = inset * (Mathf.Sqrt(1f + slope * slope) - 1f);
+                    return d - shift >= slope * fromMid - 0.0001f || fromMid > half;
+                case End.Round:
+                    float r = Mathf.Max(Radius - inset, 0.5f);
+                    float edge = half - inset;
+                    if (d >= r || fromMid <= edge - r)
+                        return true;
+                    float dx = r - d, dy = fromMid - (edge - r);
+                    return dx * dx + dy * dy <= r * r;
+                default:
+                    return true;
+            }
         }
 
         public static void ReleaseSprite()
         {
-            if (_carSprite == null)
-                return;
-            Destroy(_carSprite.texture);
-            Destroy(_carSprite);
-            _carSprite = null;
+            foreach (Sprite sprite in Sprites.Values)
+            {
+                if (sprite == null)
+                    continue;
+                Destroy(sprite.texture);
+                Destroy(sprite);
+            }
+            Sprites.Clear();
         }
     }
 }
