@@ -89,7 +89,7 @@ namespace PipTip
         }
 
         // Load slots (freight, coal, water, fuel) and passengers. False if nothing is aboard.
-        private static bool AddLoads(List<string> lines, Car car)
+        internal static bool AddLoads(List<string> lines, Car car)
         {
             bool any = false;
             foreach ((LoadSlot slot, int index) in car.Definition.DisplayOrderLoadSlots())
@@ -126,11 +126,14 @@ namespace PipTip
             return text.ToString();
         }
 
+        // Under this a car's condition is red, and the Tab tag calls it worn.
+        internal const float WornBelow = 0.4f;
+
         // Red under 40%, amber under 70%.
-        private static string Percent(float fraction)
+        internal static string Percent(float fraction)
         {
             string text = Mathf.RoundToInt(Mathf.Clamp01(fraction) * 100f) + "%";
-            if (fraction < 0.4f)
+            if (fraction < WornBelow)
                 return "<color=#FF6A5C>" + text + "</color>";
             if (fraction < 0.7f)
                 return "<color=#FFC65C>" + text + "</color>";

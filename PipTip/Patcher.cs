@@ -4,6 +4,7 @@ using HarmonyLib;
 using Model;
 using UI;
 using UI.EngineRoster;
+using UI.Tags;
 using UI.Tooltips;
 using UnityEngine.UI;
 
@@ -19,7 +20,7 @@ namespace PipTip
             try
             {
                 _harmony.PatchAll(typeof(Patcher).Assembly);
-                ModEntry.Log?.Info("PipTip: patched TrainBrakeDisplay and EngineRosterRow.");
+                ModEntry.Log?.Info("PipTip: patched TrainBrakeDisplay, EngineRosterRow and TagController.");
             }
             catch (Exception ex)
             {
@@ -84,6 +85,20 @@ namespace PipTip
                 if (provider != null)
                     provider.TooltipInfo = TooltipInfo.Empty;
             }
+        }
+    }
+
+    // The floating car tags (Tab): after the game writes its destination or train line,
+    // add speed, condition, oil, load, crew, fuel and any trouble under it.
+    [HarmonyPatch(typeof(TagController), "UpdateTag")]
+    internal static class UpdateTagPatch
+    {
+        private static void Postfix(Car car, TagCallout tagCallout)
+        {
+            if (!Settings.Current.richTags || car == null || tagCallout == null)
+                return;
+            tagCallout.callout.Text = TagInfo.Text(car, tagCallout.callout.Text);
+            tagCallout.callout.Layout();
         }
     }
 

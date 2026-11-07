@@ -12,6 +12,7 @@ namespace PipTip
         {
             Log = context.Log;
             HarmonyResolver.Install(context.ModDirectory);
+            Settings.Load(context.ModDirectory);
             Patcher.Patch(context.ModIdentifier);
         }
 
@@ -32,6 +33,7 @@ namespace PipTip
         public void OnWorldUnload()
         {
             PipTooltip.Shutdown();
+            FuelEconomy.Clear();
         }
     }
 }

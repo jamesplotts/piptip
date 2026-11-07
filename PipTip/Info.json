@@ -3,7 +3,7 @@
   "version": "__VERSION__",
   "name": "PipTip",
   "author": "jamesplotts",
-  "description": "Hover a car pip in the selected train's strip for its load, fuel, condition and wheel oil. Right-click a pip for Inspect, Select, Bleed, Handbrake and Disconnect from Train.",
+  "description": "Hover a car pip in the selected train's strip for its load, fuel, condition and wheel oil. Right-click a pip for Inspect, Select, Bleed, Handbrake and Disconnect from Train. The Tab tags also show speed, condition, oil, load, passengers, crew, fuel economy and trouble.",
   "assemblies": ["PipTip.dll"],
   "dependencies": {
     "required": ["rr/game >=0.6.0"]
