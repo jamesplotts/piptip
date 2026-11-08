@@ -1,5 +1,8 @@
 using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
 using Model;
+using UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,6 +18,18 @@ namespace PipTip
         private const float CarHeight = 10f;
         private const float Gap = 3f;
         private const float RowGap = 4f;
+        // Longer trains than this (two full rows) are drawn as small pips instead, like the game's
+        // own train display under the engine's name.
+        private const int CompactOver = PerRow * 2;
+        private const int PipsPerRow = 34;
+        private const float PipWidth = 7f, PipHeight = 10f, PipGap = 2f, PipRowGap = 3f;
+
+        private static readonly AccessTools.FieldRef<TrainBrakeDisplay, Sprite> CarTile =
+            AccessTools.FieldRefAccess<TrainBrakeDisplay, Sprite>("carTile");
+        private static readonly AccessTools.FieldRef<TrainBrakeDisplay, Sprite> LocomotiveTile =
+            AccessTools.FieldRefAccess<TrainBrakeDisplay, Sprite>("locomotiveTile");
+        private static Sprite _carPip, _enginePip;
+        private static bool _pipsFromGame;
 
         // Sprites are drawn at twice the icon size.
         private const int TexWidth = 48, TexHeight = 20, Border = 3, PointLength = 9;
@@ -45,6 +60,11 @@ namespace PipTip
         public void Show(List<Car> cars)
         {
             gameObject.SetActive(true);
+            if (cars.Count > CompactOver)
+            {
+                ShowPips(cars);
+                return;
+            }
             End[] left = new End[cars.Count];
             End[] right = new End[cars.Count];
             for (int i = 0; i < cars.Count; i++)
@@ -100,6 +120,54 @@ namespace PipTip
             _layout.minWidth = _layout.preferredWidth = width;
             _layout.minHeight = _layout.preferredHeight = height;
             _rect.sizeDelta = new Vector2(width, height);
+        }
+
+        // A long train as rows of small pips: the game's own car and engine tiles, cars tinted by
+        // where they're going.
+        private void ShowPips(List<Car> cars)
+        {
+            FindPipSprites();
+            int rows = (cars.Count + PipsPerRow - 1) / PipsPerRow;
+            float width = 0f;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                int row = i / PipsPerRow, col = i % PipsPerRow;
+                Car car = cars[i];
+                Image icon = Icon(i);
+                RectTransform rt = icon.rectTransform;
+                float x = col * (PipWidth + PipGap);
+                rt.anchoredPosition = new Vector2(x + PipWidth / 2f, -(row * (PipHeight + PipRowGap) + PipHeight / 2f));
+                rt.sizeDelta = new Vector2(PipWidth, PipHeight);
+                bool engine = car.IsLocomotive || car.CarType.IsTender;
+                icon.sprite = engine ? _enginePip ?? _carPip : _carPip;
+                icon.color = !engine && ConsistInfo.TryGetDestination(car, out _, out Color color, out _) ? color : Color.white;
+                icon.gameObject.SetActive(true);
+                width = Mathf.Max(width, x + PipWidth);
+            }
+            for (int i = cars.Count; i < _icons.Count; i++)
+                _icons[i].gameObject.SetActive(false);
+            float height = rows * (PipHeight + PipRowGap) - PipRowGap;
+            _layout.minWidth = _layout.preferredWidth = width;
+            _layout.minHeight = _layout.preferredHeight = height;
+            _rect.sizeDelta = new Vector2(width, height);
+        }
+
+        // The game's tiles from its train display, or a plain rounded pip if it can't be found.
+        private static void FindPipSprites()
+        {
+            if (_pipsFromGame && _carPip != null)
+                return;
+            TrainBrakeDisplay display = FindObjectsByType<TrainBrakeDisplay>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
+            if (display != null && CarTile(display) != null)
+            {
+                _carPip = CarTile(display);
+                _enginePip = LocomotiveTile(display);
+                _pipsFromGame = true;
+                return;
+            }
+            // Not made yet: draw our own for now and look again next time.
+            _carPip = CarSprite(End.Round, End.Round);
+            _enginePip = null;
         }
 
         // Whether the engine at index i faces toward the end of the list. Its front is whichever
@@ -204,6 +272,8 @@ namespace PipTip
 
         public static void ReleaseSprite()
         {
+            _carPip = _enginePip = null;
+            _pipsFromGame = false;
             foreach (Sprite sprite in Sprites.Values)
             {
                 if (sprite == null)
