@@ -84,6 +84,12 @@ namespace PipTip
                 lines.Add(model.NoParse());
             if (car.TryGetTrainName(out string trainName))
                 lines.Add(trainName);
+            // Fuel and water: the engine's own (a diesel's fuel, a tank engine's water), then its tender's.
+            AddLoads(lines, car);
+            Car tender = Consist.Partner(car);
+            if (tender != null && !tender.IsLocomotive)
+                AddLoads(lines, tender);
+            lines.Add(Rule);
             lines.AddRange(ConsistInfo.Summary(train));
             return string.Join("\n", lines);
         }
