@@ -33,8 +33,6 @@ namespace PipTip
 
         public bool IsLive => isActiveAndEnabled;
 
-        public bool ShowsConsist => false;
-
         public void OnPointerEnter(PointerEventData eventData) => PipTooltip.Show(this);
 
         public void OnPointerExit(PointerEventData eventData) => PipTooltip.Hide(this);

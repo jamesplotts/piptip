@@ -7,7 +7,6 @@ using UI;
 using UI.Tags;
 using UI.Tooltips;
 using UnityEngine;
-using TMPro;
 using UnityEngine.UI;
 
 namespace PipTip
@@ -32,7 +31,6 @@ namespace PipTip
         private Callout _callout;
         private CanvasGroup _group;
         private readonly List<Image> _colorImages = new List<Image>();
-        private ConsistStrip _strip;
         private ITipSource _hover;
         private float _nextRefresh;
 
@@ -90,7 +88,6 @@ namespace PipTip
                 graphic.raycastTarget = false;
             if (tagPrefab != null)
                 tooltip.FindColorImages(tagPrefab);
-            tooltip.CreateStrip();
             ModEntry.Log?.Info($"PipTip: callout from {(tagPrefab != null ? "tag" : "tooltip")} prefab, {tooltip._colorImages.Count} color images.");
             tooltip.HideNow();
             _shared = tooltip;
@@ -110,24 +107,6 @@ namespace PipTip
                 if (copyImage != null)
                     _colorImages.Add(copyImage);
             }
-        }
-
-        // The car icon row goes in the callout's text column, just under the title. The tag
-        // callout lays out its title and text with a layout group, so the row sizes itself.
-        private void CreateStrip()
-        {
-            TMP_Text title = null;
-            foreach (TMP_Text text in _callout.GetComponentsInChildren<TMP_Text>(true))
-            {
-                if (text.name == "Title")
-                    title = text;
-            }
-            if (title == null || title.transform.parent == null || title.transform.parent.GetComponent<LayoutGroup>() == null)
-            {
-                ModEntry.Log?.Warning("PipTip: no layout group under the callout title; the engine roster tip won't show car icons.");
-                return;
-            }
-            _strip = ConsistStrip.Create(title.transform.parent, title.transform.GetSiblingIndex() + 1);
         }
 
         private static string PathFrom(Transform root, Transform target)
@@ -169,17 +148,7 @@ namespace PipTip
             }
             _nextRefresh = Time.unscaledTime + RefreshSeconds;
             _callout.Title = PipInfo.Title(car);
-            if (_hover.ShowsConsist)
-            {
-                List<Car> train = ConsistInfo.Train(car);
-                _callout.Text = PipInfo.RosterText(car, train);
-                _strip?.Show(train);
-            }
-            else
-            {
-                _callout.Text = PipInfo.Text(car);
-                _strip?.Hide();
-            }
+            _callout.Text = PipInfo.Text(car);
             _callout.Layout();
             Color color = PipInfo.TagColor(car);
             foreach (Image image in _colorImages)

@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using HarmonyLib;
 using Model;
 using UI;
-using UI.EngineRoster;
-using UI.Tags;
-using UI.Tooltips;
 using UnityEngine.UI;
 
 namespace PipTip
@@ -20,7 +17,7 @@ namespace PipTip
             try
             {
                 _harmony.PatchAll(typeof(Patcher).Assembly);
-                ModEntry.Log?.Info("PipTip: patched TrainBrakeDisplay, EngineRosterRow and TagController.");
+                ModEntry.Log?.Info("PipTip: patched the train display's car pips.");
             }
             catch (Exception ex)
             {
@@ -59,46 +56,6 @@ namespace PipTip
         private static void Postfix(Image __result)
         {
             __result.raycastTarget = false;
-        }
-    }
-
-    // Engine roster rows: add the consist hover, and drop the row's own small tooltips
-    // (model name, crew, status) since the consist tip carries that and they'd stack.
-    [HarmonyPatch(typeof(EngineRosterRow), nameof(EngineRosterRow.Refresh))]
-    internal static class RosterRowRefreshPatch
-    {
-        private static readonly AccessTools.FieldRef<EngineRosterRow, UITooltipProvider> NameTooltip =
-            AccessTools.FieldRefAccess<EngineRosterRow, UITooltipProvider>("nameTooltip");
-        private static readonly AccessTools.FieldRef<EngineRosterRow, UITooltipProvider> CrewTooltip =
-            AccessTools.FieldRefAccess<EngineRosterRow, UITooltipProvider>("crewTooltip");
-        private static readonly AccessTools.FieldRef<EngineRosterRow, UITooltipProvider> InfoTooltip =
-            AccessTools.FieldRefAccess<EngineRosterRow, UITooltipProvider>("infoTooltip");
-
-        private static void Postfix(EngineRosterRow __instance)
-        {
-            RosterHover hover = __instance.GetComponent<RosterHover>();
-            if (hover == null)
-                hover = __instance.gameObject.AddComponent<RosterHover>();
-            hover.Bind(__instance);
-            foreach (UITooltipProvider provider in new[] { NameTooltip(__instance), CrewTooltip(__instance), InfoTooltip(__instance) })
-            {
-                if (provider != null)
-                    provider.TooltipInfo = TooltipInfo.Empty;
-            }
-        }
-    }
-
-    // The floating car tags (Tab): after the game writes its destination or train line,
-    // add speed, condition, oil, load, crew, fuel and any trouble under it.
-    [HarmonyPatch(typeof(TagController), "UpdateTag")]
-    internal static class UpdateTagPatch
-    {
-        private static void Postfix(Car car, TagCallout tagCallout)
-        {
-            if (!Settings.Current.richTags || car == null || tagCallout == null)
-                return;
-            tagCallout.callout.Text = TagInfo.Text(car, tagCallout.callout.Text);
-            tagCallout.callout.Layout();
         }
     }
 
