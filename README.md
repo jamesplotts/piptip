@@ -1,5 +1,7 @@
 # PipTip
 
+**Download:** [railroadermods.com/mod/piptip](https://railroadermods.com/mod/piptip) (virus-scanned releases), or install and keep it updated with the [Switchyard mod manager](https://github.com/jamesplotts/switchyard).
+
 Source: https://github.com/jamesplotts/piptip
 Download: https://github.com/jamesplotts/piptip/releases
 Mod Catalog: https://jamesplotts.github.io/railroader-mods/#mod=piptip
