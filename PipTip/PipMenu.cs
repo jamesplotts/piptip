@@ -34,8 +34,8 @@ namespace PipTip
                 menu.AddButton(ContextMenuQuadrant.Unused2, "Disconnect from Train", () =>
                 {
                     // Set the handbrake on the cut-off car so it stays put.
-                    car.SetHandbrake(true);
-                    Consist.Disconnect(car, neighbor);
+                    if (Consist.Disconnect(car, neighbor))
+                        car.SetHandbrake(true);
                 });
             List<(Car car, Car neighbor)> engineCuts = Consist.CarsCoupledToEngine(car);
             if (engineCuts.Count > 0)
@@ -44,8 +44,8 @@ namespace PipTip
                     // Set the handbrake on the first car so the cars stay put.
                     foreach ((Car unit, Car other) in engineCuts)
                     {
-                        other.SetHandbrake(true);
-                        Consist.Disconnect(unit, other);
+                        if (Consist.Disconnect(unit, other))
+                            other.SetHandbrake(true);
                     }
                 });
 
