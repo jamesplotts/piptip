@@ -14,13 +14,19 @@ A Railroader mod for the 0.6 "Maintenance of Way" built-in mod loader. It works 
   - its handbrake, hotbox and derailed warnings.
 
   Hovering an engine or its tender shows the pair together: the engine's info, the coal and water (or fuel), and the condition and oil of both cars. It also sums up the whole train: cars, tons and length, loaded and empty cars, where the cars are going, and the steepest grade the train's engines can pull it up at 10 mph. That grade uses the same rating as the game's own tonnage chart (3 lb/ton rolling resistance, 20 lb/ton per 1% of grade, and a 15° curve).
-- **Right-click a pip** to open the game's own car menu: Inspect, Select/Deselect, Bleed, and Apply/Release Handbrake. The menu adds one more item, **Disconnect from Train**, which uncouples the car from its neighbor on the engine side and sets the car's handbrake. It closes both angle cocks first, the same as holding the game's smart-air modifier while you click a coupler, so the train doesn't go into emergency. An engine, or a steam engine's own tender, gets **Disconnect Cars from Engine** in its place. It uncouples the cars from the engine and tender the same way, and sets the handbrake on the first car. It leaves other engines coupled so an MU lash-up stays together. If the engine has cars on both sides, the item isn't shown.
+- **Right-click a pip** to open the game's own car menu: Inspect, Select/Deselect, Bleed, and Apply/Release Handbrake, along with any items added to a car's right-click menu by other installed mods (such as **Destination** or **Quick Tab**). The menu adds one more item, **Disconnect from Train**, which uncouples the car from its neighbor on the engine side and sets the car's handbrake. It closes both angle cocks first, the same as holding the game's smart-air modifier while you click a coupler, so the train doesn't go into emergency. An engine, or a steam engine's own tender, gets **Disconnect Cars from Engine** in its place. It uncouples the cars from the engine and tender the same way, and sets the handbrake on the first car. It leaves other engines coupled so an MU lash-up stays together. If the engine has cars on both sides, the item isn't shown.
 
 PipTip only works on the pips: their hover callout and right-click menu. It leaves the Tab tags and the Engine Roster as the game (or your other mods) draws them.
 
-## Changes
+## Changelog
 
-- **0.4.0:** works on Railroader 0.6.3: hovering a passenger car no longer fails (the game renamed the station-name call). The Tab tag additions and the Engine Roster hover are gone, so PipTip stays out of the way of other mods' custom tags; the roster hover will come back as its own mod. A leftover `PipTip.json` in the mod folder isn't used any more and can be deleted.
+### 0.5.0 (2026-12-15)
+
+- Right-clicking a pip now opens the menu through the game's `CarPickable.HandleShowContextMenu`, so items added to a car's right-click menu by other installed mods (including **Destination** and **Quick Tab**) appear on pips too.
+
+### 0.4.0
+
+- Works on Railroader 0.6.3: hovering a passenger car no longer fails (the game renamed the station-name call). The Tab tag additions and the Engine Roster hover are gone, so PipTip stays out of the way of other mods' custom tags; the roster hover will come back as its own mod. A leftover `PipTip.json` in the mod folder isn't used any more and can be deleted.
 
 ## Install
 
